@@ -73,8 +73,8 @@ load_xresources(void)
 		char *type;
 		XrmValue v;
 		for (int i = 0; i < LENGTH(tbl); i++) {
-			if (XrmGetResource(db, tbl[i].name, "String", &type, &v) == True
-			    && type && !strcmp(type, "String"))
+			if (XrmGetResource(db, tbl[i].name, "*", &type, &v) == True
+			    && v.addr && type && !strncmp("String", type, 64))
 				*tbl[i].val = strdup(v.addr);
 		}
 		XrmDestroyDatabase(db);
@@ -93,14 +93,12 @@ popcount(unsigned long x)
 }
 
 static unsigned long
-xcolor(const char *hex)
+xcolor(const char *name)
 {
-	unsigned int r, g, b;
-	if (hex[0] == '#')
-		sscanf(hex + 1, "%02x%02x%02x", &r, &g, &b);
-	else
-		sscanf(hex, "%02x%02x%02x", &r, &g, &b);
-	return (r << 16) | (g << 8) | b;
+	XColor c;
+	if (XAllocNamedColor(dpy, DefaultColormap(dpy, screen), name, &c, &c))
+		return c.pixel;
+	return 0;
 }
 
 static unsigned long
