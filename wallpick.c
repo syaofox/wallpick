@@ -6,6 +6,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
+#include <X11/Xresource.h>
 #include <X11/keysym.h>
 
 #include <dirent.h>
@@ -18,22 +19,10 @@
 
 /* appearance */
 enum { ColBg, ColBorderSel, ColLast };
-static const char *colors[ColLast] = {
-	"#222222",
-	"#005577",
-};
 
-#define THUMB_W         200
-#define THUMB_H         150
-#define PADDING         10
-#define BORDER_W        3
-#define WIN_W           900
-#define WIN_H           600
-#define SCROLL_STEP     40
+#define LENGTH(x)       (sizeof(x) / sizeof((x)[0]))
 
-static const char *exts[] = {
-	".jpg", ".jpeg", ".png", ".bmp", ".gif", ".webp", ".tga"
-};
+#include "config.h"
 
 typedef struct {
 	char *path;
@@ -68,6 +57,28 @@ die(const char *fmt, ...)
 	va_end(ap);
 	fprintf(stderr, "\n");
 	exit(1);
+}
+
+static void
+load_xresources(void)
+{
+	char *xrm;
+	XrmDatabase db;
+	XrmInitialize();
+	if ((xrm = XResourceManagerString(dpy)) && (db = XrmGetStringDatabase(xrm))) {
+		struct { const char *name; const char **val; } tbl[] = {
+			{ "wallpick.background",     &colors[ColBg] },
+			{ "wallpick.borderSelected", &colors[ColBorderSel] },
+		};
+		char *type;
+		XrmValue v;
+		for (int i = 0; i < LENGTH(tbl); i++) {
+			if (XrmGetResource(db, tbl[i].name, "String", &type, &v) == True
+			    && type && !strcmp(type, "String"))
+				*tbl[i].val = strdup(v.addr);
+		}
+		XrmDestroyDatabase(db);
+	}
 }
 
 static int
@@ -460,6 +471,7 @@ main(int argc, char *argv[])
 	if (!(dpy = XOpenDisplay(NULL)))
 		die("wallpick: cannot open display");
 	screen = DefaultScreen(dpy);
+	load_xresources();
 	visual = DefaultVisual(dpy, screen);
 	depth = DefaultDepth(dpy, screen);
 	win = XCreateSimpleWindow(dpy, RootWindow(dpy, screen),
